@@ -1,0 +1,2951 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Agentic Conformance - proposed contract definitions (revision 2)",
+  "description": "Proposed design contracts, not deployed APIs. Select the applicable named definition using a JSON Pointer into $defs. Numeric examples are illustrative. Authentication, authority, qualification, semantic evidence validity, and gate rules require server-side enforcement beyond JSON Schema.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/AgentProfile"
+    },
+    {
+      "$ref": "#/$defs/Invariant"
+    },
+    {
+      "$ref": "#/$defs/AssessmentRequest"
+    },
+    {
+      "$ref": "#/$defs/AssessmentResponse"
+    },
+    {
+      "$ref": "#/$defs/PolicyProfile"
+    },
+    {
+      "$ref": "#/$defs/ContextManifest"
+    },
+    {
+      "$ref": "#/$defs/ContextBundleRecord"
+    },
+    {
+      "$ref": "#/$defs/EvidenceManifest"
+    },
+    {
+      "$ref": "#/$defs/RuntimeExecutionEnvelope"
+    },
+    {
+      "$ref": "#/$defs/RuntimePolicy"
+    },
+    {
+      "$ref": "#/$defs/RuntimeAssessmentResult"
+    }
+  ],
+  "$defs": {
+    "ArtifactBinding": {
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "minLength": 1
+        },
+        "artifact_ref": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "role",
+        "artifact_ref"
+      ],
+      "additionalProperties": false,
+      "description": "Opaque references resolved by the server under tenant entitlement. Role names come from the domain adapter; the client cannot promote a candidate to approved context."
+    },
+    "AssessmentRequest": {
+      "type": "object",
+      "properties": {
+        "tenant_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "use_case_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "gate": {
+          "type": "string",
+          "enum": [
+            "G1",
+            "G2",
+            "G3",
+            "G4"
+          ]
+        },
+        "profile_ref": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Optional. The server resolves the assigned active profile from tenant, use case, gate and environment. If supplied, it must equal the assigned profile or the request is rejected."
+        },
+        "candidate_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "change_ref": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Stable ID of the change being authored. Repair attempts are counted per change, gate and use case."
+        },
+        "previous_assessment_ref": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The assessment this candidate follows, or null for the first attempt."
+        },
+        "behavior_manifest_ref": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Reference to the behavior manifest: exact library, rule-set, flag-state, configuration and reference-data versions. Required by the server at G4; may be null earlier."
+        },
+        "artifact_bindings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ArtifactBinding"
+          },
+          "minItems": 0
+        },
+        "evidence_refs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "target_environment": {
+          "type": "string",
+          "minLength": 1
+        },
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        }
+      },
+      "required": [
+        "tenant_id",
+        "use_case_id",
+        "gate",
+        "candidate_ref",
+        "change_ref",
+        "previous_assessment_ref",
+        "behavior_manifest_ref",
+        "artifact_bindings",
+        "evidence_refs",
+        "target_environment",
+        "idempotency_key"
+      ],
+      "additionalProperties": false,
+      "description": "Proposed POST /v1/assessments body, called by the agentic authoring system. The response is a conformance result, not a gate decision. Authenticated tenant, profile assignment, candidate identity, source authority, and scope are verified server-side. The server computes the candidate content digest; an identical candidate, context snapshot and qualified configuration returns the stored assessment instead of a new run."
+    },
+    "ResultPolicy": {
+      "type": "object",
+      "properties": {
+        "require_mandatory_pass": {
+          "const": true,
+          "description": "The result is PASS only when every mandatory check passes."
+        },
+        "mandatory_unknown_result": {
+          "const": "INCOMPLETE",
+          "description": "A mandatory UNKNOWN with no mandatory failure gives INCOMPLETE."
+        },
+        "adjudicator_roles": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0,
+          "description": "Who may resolve an UNKNOWN or correct a finding."
+        },
+        "review_due_hours": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "review_escalation_roles": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "review_checklist_ref": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The checklist an adjudicator must complete. A timed-out task escalates and the result stays INCOMPLETE."
+        }
+      },
+      "required": [
+        "require_mandatory_pass",
+        "mandatory_unknown_result",
+        "adjudicator_roles",
+        "review_due_hours",
+        "review_escalation_roles",
+        "review_checklist_ref"
+      ],
+      "additionalProperties": false,
+      "description": "How findings become one conformance result. Gate decisions, exceptions and repair limits belong to the authoring system."
+    },
+    "CheckRule": {
+      "type": "object",
+      "properties": {
+        "check_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "gates": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "G1",
+              "G2",
+              "G3",
+              "G4"
+            ]
+          },
+          "minItems": 1
+        },
+        "dimension": {
+          "type": "string",
+          "enum": [
+            "structural",
+            "semantic",
+            "behavioral",
+            "evidence"
+          ]
+        },
+        "mandatory": {
+          "type": "boolean"
+        },
+        "rubric_ref": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Null for deterministic checks that need no rubric."
+        },
+        "exception_mode": {
+          "type": "string",
+          "enum": [
+            "NONWAIVABLE",
+            "APPROVAL_REQUIRED"
+          ],
+          "description": "Advice to the gate owner in authoring: whether a failure of this check may ever be excepted."
+        },
+        "requires_executed_evidence": {
+          "type": "boolean",
+          "description": "When true, a PASS needs executed evidence whose expectation origin is tenant- or platform-approved. Judge opinion alone yields UNKNOWN."
+        },
+        "method": {
+          "type": "string",
+          "enum": [
+            "DETERMINISTIC",
+            "EXECUTED",
+            "JUDGED"
+          ],
+          "description": "DETERMINISTIC: fixed code decides. EXECUTED: executed tests decide. JUDGED: judges decide under the reconciliation rules."
+        },
+        "judge_roles": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "INTENT",
+              "COUNTEREXAMPLE",
+              "EVIDENCE",
+              "RUNTIME"
+            ]
+          },
+          "minItems": 0,
+          "description": "Empty for DETERMINISTIC. An EXECUTED check may use the EVIDENCE judge to confirm the tests assert the requirement."
+        },
+        "judges_per_role": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 7
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null when no judge is used. The platform base policy sets the minimum per risk level."
+        },
+        "evidence_gathering": {
+          "type": "string",
+          "enum": [
+            "FIXED_RETRIEVAL",
+            "INVESTIGATOR_AGENT"
+          ],
+          "description": "How evidence for this check is gathered. The investigator agent only gathers; it never decides."
+        }
+      },
+      "required": [
+        "check_id",
+        "gates",
+        "dimension",
+        "mandatory",
+        "rubric_ref",
+        "exception_mode",
+        "requires_executed_evidence",
+        "method",
+        "judge_roles",
+        "judges_per_role",
+        "evidence_gathering"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "DETERMINISTIC"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "judge_roles": {
+                "maxItems": 0
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "JUDGED"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "judge_roles": {
+                "minItems": 1
+              },
+              "judges_per_role": {
+                "type": "integer"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "QualificationObjective": {
+      "type": "object",
+      "properties": {
+        "metric": {
+          "type": "string",
+          "minLength": 1
+        },
+        "operator": {
+          "type": "string",
+          "enum": [
+            "<=",
+            ">=",
+            "=="
+          ]
+        },
+        "value": {
+          "type": "number"
+        },
+        "unit": {
+          "type": "string",
+          "enum": [
+            "percent",
+            "count",
+            "milliseconds",
+            "currency_per_case"
+          ]
+        },
+        "denominator": {
+          "type": "string",
+          "minLength": 1
+        },
+        "slice": {
+          "type": "string",
+          "minLength": 1
+        },
+        "minimum_sample_size": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "confidence_level_pct": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 50,
+              "maximum": 100
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Set for bound-type metrics, for example an upper bound on false acceptance."
+        }
+      },
+      "required": [
+        "metric",
+        "operator",
+        "value",
+        "unit",
+        "denominator",
+        "slice",
+        "minimum_sample_size",
+        "confidence_level_pct"
+      ],
+      "additionalProperties": false,
+      "description": "Targets are tenant-approved and predeclared; examples are not universal production standards. Error-rate targets are stated as bounds with a sample size, not as an observed zero."
+    },
+    "PolicyProfile": {
+      "type": "object",
+      "properties": {
+        "profile_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tenant_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "domain_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "scope": {
+          "type": "object",
+          "properties": {
+            "use_case_ids": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "minItems": 1
+            },
+            "gates": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "G1",
+                  "G2",
+                  "G3",
+                  "G4"
+                ]
+              },
+              "minItems": 1
+            },
+            "environments": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "minItems": 1
+            }
+          },
+          "required": [
+            "use_case_ids",
+            "gates",
+            "environments"
+          ],
+          "additionalProperties": false
+        },
+        "context_manifest_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "check_rules": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CheckRule"
+          },
+          "minItems": 1
+        },
+        "judge_configuration_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "result_policy": {
+          "$ref": "#/$defs/ResultPolicy"
+        },
+        "qualification": {
+          "type": "object",
+          "properties": {
+            "suite_ref": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minimum_cases_per_required_slice": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "objectives": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/QualificationObjective"
+              },
+              "minItems": 1
+            },
+            "base_suite_ref": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Shared starter suite for the domain, supplied by the platform."
+            },
+            "planted_defect_suite_ref": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Defective cases made by planting known defects in conforming candidates."
+            },
+            "canary_suite_ref": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Labeled cases replayed on a schedule to detect evaluator drift. Never the sealed holdout."
+            },
+            "qualified_slices": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "minItems": 1,
+              "description": "Requirement and defect types the configuration is qualified for. A check outside these slices returns UNKNOWN."
+            },
+            "independent_labelers": {
+              "type": "integer",
+              "minimum": 2
+            },
+            "minimum_label_agreement_pct": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100
+            }
+          },
+          "required": [
+            "suite_ref",
+            "minimum_cases_per_required_slice",
+            "objectives",
+            "base_suite_ref",
+            "planted_defect_suite_ref",
+            "canary_suite_ref",
+            "qualified_slices",
+            "independent_labelers",
+            "minimum_label_agreement_pct"
+          ],
+          "additionalProperties": false
+        },
+        "live_audit": {
+          "type": "object",
+          "properties": {
+            "pass_sample_rate_pct": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100
+            },
+            "block_sample_rate_pct": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100
+            },
+            "auditor_roles": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "minItems": 1
+            }
+          },
+          "required": [
+            "pass_sample_rate_pct",
+            "block_sample_rate_pct",
+            "auditor_roles"
+          ],
+          "additionalProperties": false,
+          "description": "Human audit of a sample of live verdicts. Auditors are independent of the tenant authoring team."
+        }
+      },
+      "required": [
+        "profile_id",
+        "tenant_id",
+        "domain_id",
+        "scope",
+        "context_manifest_ref",
+        "check_rules",
+        "judge_configuration_ref",
+        "result_policy",
+        "qualification",
+        "live_audit"
+      ],
+      "additionalProperties": false,
+      "description": "Tenant-authored draft policy. Activation/qualification status is server-owned; storing this document does not activate enforcement. Platform mandatory controls still apply. Platform floors apply to objectives and sample sizes. Activation is approved by a validator independent of the tenant and of the evaluator's builders."
+    },
+    "ContextSource": {
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "minLength": 1
+        },
+        "connector_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "selection_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "authority": {
+          "type": "string",
+          "enum": [
+            "APPROVED_REFERENCE",
+            "CANDIDATE",
+            "OBSERVATION"
+          ]
+        },
+        "required_at": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "G1",
+              "G2",
+              "G3",
+              "G4"
+            ]
+          },
+          "minItems": 0
+        },
+        "format_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "approval_required": {
+          "type": "boolean"
+        },
+        "freshness_policy_ref": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "role",
+        "connector_ref",
+        "selection_ref",
+        "authority",
+        "required_at",
+        "format_ref",
+        "approval_required",
+        "freshness_policy_ref"
+      ],
+      "additionalProperties": false,
+      "description": "selection_ref resolves an approved exact reference or constrained selector. It is not an arbitrary URL, SQL statement, or executable retrieval instruction."
+    },
+    "ContextManifest": {
+      "type": "object",
+      "properties": {
+        "manifest_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tenant_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ContextSource"
+          },
+          "minItems": 1
+        },
+        "missing_required_result": {
+          "const": "INCOMPLETE"
+        },
+        "authority_conflict_action": {
+          "const": "HUMAN_REVIEW"
+        },
+        "context_budget_policy_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "redaction_policy_ref": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "manifest_id",
+        "tenant_id",
+        "sources",
+        "missing_required_result",
+        "authority_conflict_action",
+        "context_budget_policy_ref",
+        "redaction_policy_ref"
+      ],
+      "additionalProperties": false
+    },
+    "ContextBundleRecord": {
+      "type": "object",
+      "properties": {
+        "bundle_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tenant_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "assessment_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "check_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "context_snapshot_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "resolved_roles": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "missing_roles": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "requirement_refs_in_scope": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "requirement_refs_included": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "omitted_item_refs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "complete": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "bundle_id",
+        "tenant_id",
+        "assessment_id",
+        "check_id",
+        "context_snapshot_ref",
+        "resolved_roles",
+        "missing_roles",
+        "requirement_refs_in_scope",
+        "requirement_refs_included",
+        "omitted_item_refs",
+        "complete"
+      ],
+      "additionalProperties": false,
+      "description": "What the resolver gave the judges for one check. complete is false when a required role or an in-scope requirement is missing; a mandatory check on an incomplete bundle is UNKNOWN."
+    },
+    "DimensionScore": {
+      "type": "object",
+      "properties": {
+        "passed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unknown": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "not_applicable": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pass_rate_pct": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "assessment_coverage_pct": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "passed",
+        "failed",
+        "unknown",
+        "not_applicable",
+        "pass_rate_pct",
+        "assessment_coverage_pct"
+      ],
+      "additionalProperties": false,
+      "description": "Derived server-side. pass_rate = P/(P+F); coverage = (P+F)/(P+F+U), both times 100. Undefined denominators yield null; justified N/A is excluded."
+    },
+    "JudgeAssessment": {
+      "type": "object",
+      "properties": {
+        "judge_role": {
+          "type": "string",
+          "enum": [
+            "INTENT",
+            "COUNTEREXAMPLE",
+            "EVIDENCE",
+            "RUNTIME"
+          ]
+        },
+        "verdict": {
+          "type": "string",
+          "enum": [
+            "PASS",
+            "FAIL",
+            "UNKNOWN",
+            "NOT_APPLICABLE"
+          ]
+        },
+        "evidence_refs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "judge_configuration_ref": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "judge_role",
+        "verdict",
+        "evidence_refs",
+        "judge_configuration_ref"
+      ],
+      "additionalProperties": false,
+      "description": "One judge's independent first-pass conclusion, kept for audit."
+    },
+    "Counterexample": {
+      "type": "object",
+      "properties": {
+        "input_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "expected_outcome": {
+          "type": "string",
+          "minLength": 1
+        },
+        "observed_outcome": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "PROPOSED",
+            "REPRODUCED",
+            "NOT_REPRODUCED",
+            "NOT_EXECUTABLE"
+          ]
+        },
+        "execution_evidence_ref": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "expectation_origin": {
+          "type": "string",
+          "enum": [
+            "TENANT_APPROVED",
+            "PLATFORM_APPROVED",
+            "JUDGE_PROPOSED"
+          ]
+        }
+      },
+      "required": [
+        "input_ref",
+        "expected_outcome",
+        "observed_outcome",
+        "status",
+        "execution_evidence_ref",
+        "expectation_origin"
+      ],
+      "additionalProperties": false,
+      "description": "A judge-proposed counterexample is executed in isolation. Only REPRODUCED with an approved expectation supports FAIL. NOT_REPRODUCED drops the claim. A judge-proposed expectation goes to a human."
+    },
+    "CriterionFinding": {
+      "type": "object",
+      "properties": {
+        "finding_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "criterion_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "requirement_refs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "finding_type": {
+          "type": "string",
+          "enum": [
+            "REQUIREMENT_VIOLATION",
+            "MISSING_IMPLEMENTATION",
+            "UNREQUESTED_BEHAVIOR",
+            "EVIDENCE_GAP",
+            "CONTEXT_GAP",
+            "UNAPPROVED_BEHAVIOR_VERSION"
+          ],
+          "description": "UNREQUESTED_BEHAVIOR has no requirement reference and must carry a candidate locator."
+        },
+        "candidate_locator_refs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "dimension": {
+          "type": "string",
+          "enum": [
+            "structural",
+            "semantic",
+            "behavioral",
+            "evidence"
+          ]
+        },
+        "verdict": {
+          "type": "string",
+          "enum": [
+            "PASS",
+            "FAIL",
+            "UNKNOWN",
+            "NOT_APPLICABLE"
+          ]
+        },
+        "mandatory": {
+          "type": "boolean"
+        },
+        "explanation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2500,
+          "description": "Human-facing text. Treated as untrusted data: it is never passed to an authoring agent as instructions. Agents receive the structured fields only."
+        },
+        "evidence_refs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "judge_assessments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/JudgeAssessment"
+          },
+          "minItems": 0
+        },
+        "reconciliation": {
+          "type": "string",
+          "enum": [
+            "UNANIMOUS",
+            "EVIDENCE_RESOLVED",
+            "ESCALATED",
+            "NOT_JUDGED"
+          ],
+          "description": "A FAIL backed by evidence stands. A disagreement with no deciding evidence is ESCALATED and the verdict is UNKNOWN."
+        },
+        "counterexample": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Counterexample"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "context_bundle_ref": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "related_defect_ref": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "finding_id",
+        "criterion_id",
+        "requirement_refs",
+        "finding_type",
+        "candidate_locator_refs",
+        "dimension",
+        "verdict",
+        "mandatory",
+        "explanation",
+        "evidence_refs",
+        "judge_assessments",
+        "reconciliation",
+        "counterexample",
+        "context_bundle_ref",
+        "related_defect_ref"
+      ],
+      "additionalProperties": false
+    },
+    "ResultBinding": {
+      "type": "object",
+      "properties": {
+        "result_revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "validity": {
+          "type": "string",
+          "enum": [
+            "CURRENT",
+            "SUPERSEDED",
+            "EXPIRED"
+          ],
+          "description": "A new approved revision of any bound source supersedes the result."
+        },
+        "candidate_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "candidate_content_sha256": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "profile_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "profile_revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "qualified_configuration_ref": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "context_snapshot_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "behavior_manifest_digest": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "invariant_set_digest": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Digest of the approved invariant set this result was assessed against."
+        },
+        "target_environment": {
+          "type": "string",
+          "minLength": 1
+        },
+        "valid_until": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "result_revision",
+        "validity",
+        "candidate_ref",
+        "candidate_content_sha256",
+        "profile_ref",
+        "profile_revision",
+        "qualified_configuration_ref",
+        "context_snapshot_ref",
+        "behavior_manifest_digest",
+        "invariant_set_digest",
+        "target_environment",
+        "valid_until"
+      ],
+      "additionalProperties": false,
+      "description": "What a conformance result applies to. The gate owner in authoring checks that the binding matches what it is about to advance and that validity is CURRENT. The service does not issue a gate decision."
+    },
+    "AssessmentResponse": {
+      "type": "object",
+      "properties": {
+        "assessment_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tenant_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "use_case_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "gate": {
+          "type": "string",
+          "enum": [
+            "G1",
+            "G2",
+            "G3",
+            "G4"
+          ]
+        },
+        "candidate_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "change_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "repair_attempt": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "reused_from_assessment_ref": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Set when an identical candidate, context snapshot and configuration was already assessed."
+        },
+        "execution_status": {
+          "type": "string",
+          "enum": [
+            "QUEUED",
+            "RUNNING",
+            "WAITING_EVIDENCE",
+            "WAITING_HUMAN",
+            "COMPLETE",
+            "ERROR",
+            "CANCELLED"
+          ]
+        },
+        "conformance_result": {
+          "type": "string",
+          "enum": [
+            "PENDING",
+            "PASS",
+            "FAIL",
+            "INCOMPLETE"
+          ],
+          "description": "PENDING until execution_status is COMPLETE."
+        },
+        "qualified_configuration_ref": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "scores": {
+          "type": "object",
+          "properties": {
+            "structural": {
+              "$ref": "#/$defs/DimensionScore"
+            },
+            "semantic": {
+              "$ref": "#/$defs/DimensionScore"
+            },
+            "behavioral": {
+              "$ref": "#/$defs/DimensionScore"
+            },
+            "evidence": {
+              "$ref": "#/$defs/DimensionScore"
+            }
+          },
+          "required": [
+            "structural",
+            "semantic",
+            "behavioral",
+            "evidence"
+          ],
+          "additionalProperties": false
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CriterionFinding"
+          },
+          "minItems": 0
+        },
+        "review_task_refs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "evidence_manifest_refs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "binding": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ResultBinding"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null until execution_status is COMPLETE."
+        },
+        "mandatory_summary": {
+          "type": "object",
+          "properties": {
+            "failed": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "unknown": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "failed",
+            "unknown"
+          ],
+          "additionalProperties": false,
+          "description": "Counts over mandatory checks, so the gate owner can apply its own rule."
+        },
+        "advisory": {
+          "type": "boolean",
+          "description": "True when the configuration is not yet qualified for this scope. An advisory result needs a person to confirm it."
+        },
+        "exception_refs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0,
+          "description": "Exceptions the authoring system reports it granted against this result. The result itself does not change."
+        },
+        "status_url": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "assessment_id",
+        "tenant_id",
+        "use_case_id",
+        "gate",
+        "candidate_ref",
+        "change_ref",
+        "repair_attempt",
+        "reused_from_assessment_ref",
+        "execution_status",
+        "conformance_result",
+        "qualified_configuration_ref",
+        "scores",
+        "findings",
+        "review_task_refs",
+        "evidence_manifest_refs",
+        "binding",
+        "mandatory_summary",
+        "advisory",
+        "exception_refs",
+        "status_url"
+      ],
+      "additionalProperties": false
+    },
+    "EvidenceManifest": {
+      "type": "object",
+      "properties": {
+        "evidence_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tenant_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "assessment_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "candidate_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "evidence_type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "artifact_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "content_sha256": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "executed": {
+          "type": "boolean",
+          "description": "True when the evidence comes from running the candidate."
+        },
+        "expectation_origin": {
+          "type": "string",
+          "enum": [
+            "TENANT_APPROVED",
+            "PLATFORM_APPROVED",
+            "AUTHORING_AGENT_GENERATED",
+            "JUDGE_PROPOSED",
+            "NOT_APPLICABLE"
+          ],
+          "description": "Who supplied the expected outcomes. Agent-generated expectations cannot satisfy requires_executed_evidence."
+        },
+        "producer": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "minLength": 1
+            },
+            "identity_ref": {
+              "type": "string",
+              "minLength": 1
+            },
+            "run_ref": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "kind",
+            "identity_ref",
+            "run_ref"
+          ],
+          "additionalProperties": false
+        },
+        "recorded_at": {
+          "type": "string",
+          "minLength": 1,
+          "format": "date-time"
+        },
+        "observed_at": {
+          "type": "string",
+          "minLength": 1,
+          "format": "date-time"
+        },
+        "requirement_refs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "criterion_refs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "verification_status": {
+          "type": "string",
+          "enum": [
+            "VERIFIED",
+            "UNVERIFIED",
+            "REJECTED"
+          ]
+        },
+        "retention_policy_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "access_policy_ref": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "evidence_id",
+        "tenant_id",
+        "assessment_id",
+        "candidate_ref",
+        "evidence_type",
+        "artifact_ref",
+        "content_sha256",
+        "executed",
+        "expectation_origin",
+        "producer",
+        "recorded_at",
+        "observed_at",
+        "requirement_refs",
+        "criterion_refs",
+        "verification_status",
+        "retention_policy_ref",
+        "access_policy_ref"
+      ],
+      "additionalProperties": false,
+      "description": "Stored record assembled by trusted ingestion. The caller cannot self-assert VERIFIED. Content hashes establish identity/integrity, not truth. Artifact bytes are stored separately."
+    },
+    "RuntimeExecutionEnvelope": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tenant_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "use_case_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "deployment_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "behavior_manifest_digest": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "Digest of the library, rule-set, flag-state, configuration and reference-data versions in effect for this execution."
+        },
+        "execution_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "event_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "event_type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "event_time": {
+          "type": "string",
+          "minLength": 1,
+          "format": "date-time"
+        },
+        "ingested_at": {
+          "type": "string",
+          "minLength": 1,
+          "format": "date-time"
+        },
+        "sequence": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "predecessor_event_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0,
+          "description": "Causal predecessors, so parallel branches can be ordered without wall-clock time."
+        },
+        "node_ref": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "observation_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "terminal_status": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "SUCCEEDED",
+                "FAILED",
+                "CANCELLED",
+                "TIMED_OUT"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "schema_version",
+        "tenant_id",
+        "use_case_id",
+        "deployment_ref",
+        "behavior_manifest_digest",
+        "execution_id",
+        "event_id",
+        "event_type",
+        "event_time",
+        "ingested_at",
+        "sequence",
+        "predecessor_event_ids",
+        "node_ref",
+        "observation_ref",
+        "terminal_status"
+      ],
+      "additionalProperties": false,
+      "description": "Post-deployment evidence input, separate from G1-G4 requests. Observations are authorized/redacted references; event correlation and watermark/late-event policy determine completeness."
+    },
+    "RuntimePolicy": {
+      "type": "object",
+      "properties": {
+        "profile_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tenant_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "use_case_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1
+        },
+        "deployment_selector_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "approved_context_bundle_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "monitor_configuration_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "invariant_set_ref": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The approved, versioned invariant set for these deployments."
+        },
+        "invariant_check_refs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "anomaly_detector_refs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "judge_configuration_ref": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "semantic_invariant_check_refs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "semantic_assessment": {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "type": "string",
+              "enum": [
+                "NONE",
+                "ON_SIGNAL",
+                "SAMPLE",
+                "ALL"
+              ]
+            },
+            "sample_rate_pct": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "redacted_observations_only": {
+              "const": true
+            }
+          },
+          "required": [
+            "mode",
+            "sample_rate_pct",
+            "redacted_observations_only"
+          ],
+          "additionalProperties": false,
+          "description": "LLM-judged invariants run after the execution completes. Only redacted or tokenized observations reach a model."
+        },
+        "in_flight_scope": {
+          "type": "string",
+          "enum": [
+            "NONE",
+            "LONG_RUNNING_ONLY",
+            "ALL"
+          ]
+        },
+        "unapproved_behavior_result": {
+          "const": "FAIL",
+          "description": "An execution whose behavior manifest digest has no current G4 PASS result fails."
+        },
+        "completion": {
+          "type": "object",
+          "properties": {
+            "terminal_event_types": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "minItems": 1
+            },
+            "allowed_lateness_seconds": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "missing_required_evidence_result": {
+              "const": "INCOMPLETE"
+            }
+          },
+          "required": [
+            "terminal_event_types",
+            "allowed_lateness_seconds",
+            "missing_required_evidence_result"
+          ],
+          "additionalProperties": false
+        },
+        "notification": {
+          "type": "object",
+          "properties": {
+            "notify_roles": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "minItems": 1
+            },
+            "severity_policy_ref": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "notify_roles",
+            "severity_policy_ref"
+          ],
+          "additionalProperties": false,
+          "description": "Who is told about a runtime finding. Operations decides the response."
+        },
+        "qualification": {
+          "type": "object",
+          "properties": {
+            "suite_ref": {
+              "type": "string",
+              "minLength": 1
+            },
+            "objectives": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/QualificationObjective"
+              },
+              "minItems": 1
+            }
+          },
+          "required": [
+            "suite_ref",
+            "objectives"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "profile_id",
+        "tenant_id",
+        "use_case_ids",
+        "deployment_selector_ref",
+        "approved_context_bundle_ref",
+        "monitor_configuration_ref",
+        "invariant_set_ref",
+        "invariant_check_refs",
+        "anomaly_detector_refs",
+        "judge_configuration_ref",
+        "semantic_invariant_check_refs",
+        "semantic_assessment",
+        "in_flight_scope",
+        "unapproved_behavior_result",
+        "completion",
+        "notification",
+        "qualification"
+      ],
+      "additionalProperties": false,
+      "description": "Proposed tenant runtime policy, distinct from G1-G4. Activation requires a qualified monitor configuration. The service reports runtime findings; it does not authorize or take operational actions. Lateness values and targets are illustrative."
+    },
+    "RuntimeAssessmentResult": {
+      "type": "object",
+      "properties": {
+        "result_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tenant_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "use_case_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "deployment_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "execution_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "behavior_manifest_digest": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "g4_result_ref": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The current G4 PASS result covering this behavior manifest, or null when none exists."
+        },
+        "phase": {
+          "type": "string",
+          "enum": [
+            "IN_FLIGHT",
+            "POST_EXECUTION"
+          ]
+        },
+        "assessed_scope_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "conformance_result": {
+          "type": "string",
+          "enum": [
+            "PASS",
+            "FAIL",
+            "INCOMPLETE"
+          ]
+        },
+        "qualified_monitor_configuration_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CriterionFinding"
+          },
+          "minItems": 0
+        },
+        "observation_refs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "notification_status": {
+          "type": "string",
+          "enum": [
+            "NONE",
+            "NOTIFIED",
+            "ACKNOWLEDGED"
+          ]
+        },
+        "assessed_at": {
+          "type": "string",
+          "minLength": 1,
+          "format": "date-time"
+        },
+        "supersedes_result_ref": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "result_id",
+        "tenant_id",
+        "use_case_id",
+        "deployment_ref",
+        "execution_id",
+        "behavior_manifest_digest",
+        "g4_result_ref",
+        "phase",
+        "assessed_scope_ref",
+        "conformance_result",
+        "qualified_monitor_configuration_ref",
+        "findings",
+        "observation_refs",
+        "notification_status",
+        "assessed_at",
+        "supersedes_result_ref"
+      ],
+      "additionalProperties": false,
+      "description": "Evidence-backed runtime result, bounded by assessed_scope_ref. A scoped in-flight PASS is not acceptance of an unfinished execution. The service reports findings; operations decides and records any response."
+    },
+    "RuleCondition": {
+      "type": "object",
+      "properties": {
+        "field": {
+          "type": "string",
+          "minLength": 1
+        },
+        "op": {
+          "type": "string",
+          "enum": [
+            "==",
+            "!=",
+            "<",
+            "<=",
+            ">",
+            ">=",
+            "in",
+            "exists"
+          ]
+        },
+        "value": {
+          "description": "Any JSON value. Ignored for exists."
+        }
+      },
+      "required": [
+        "field",
+        "op",
+        "value"
+      ],
+      "additionalProperties": false,
+      "description": "One comparison over a recorded fact."
+    },
+    "ObservationField": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "integer",
+            "number",
+            "string",
+            "boolean"
+          ]
+        },
+        "sensitivity": {
+          "type": "string",
+          "enum": [
+            "NONE",
+            "TOKENIZED",
+            "REDACTED"
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "type",
+        "sensitivity"
+      ],
+      "additionalProperties": false,
+      "description": "A fact an invariant needs from an execution. Only declared fields are sent for assessment."
+    },
+    "Invariant": {
+      "type": "object",
+      "properties": {
+        "invariant_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tenant_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "use_case_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "statement": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "RULE",
+            "JUDGED"
+          ],
+          "description": "RULE: a condition over recorded facts, run by a fixed evaluator. JUDGED: needs interpretation by a qualified judge."
+        },
+        "classification_reviewed": {
+          "type": "boolean",
+          "description": "True when a person has confirmed the RULE or JUDGED label."
+        },
+        "requirement_refs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1
+        },
+        "origin": {
+          "type": "string",
+          "enum": [
+            "PRD_EXTRACTED",
+            "AI_PROPOSED",
+            "TENANT_AUTHORED",
+            "INCIDENT_DERIVED"
+          ]
+        },
+        "approval": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "DRAFT",
+                "APPROVED",
+                "RETIRED"
+              ]
+            },
+            "approver_role": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "approved_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            }
+          },
+          "required": [
+            "status",
+            "approver_role",
+            "approved_at"
+          ],
+          "additionalProperties": false,
+          "description": "An invariant counts as intent only when APPROVED by the tenant. An AI-proposed invariant is DRAFT until then."
+        },
+        "rule": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "when": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/RuleCondition"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "then": {
+                  "$ref": "#/$defs/RuleCondition"
+                }
+              },
+              "required": [
+                "when",
+                "then"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Required for RULE; null for JUDGED."
+        },
+        "rubric_ref": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Required for JUDGED; null for RULE."
+        },
+        "required_observations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ObservationField"
+          },
+          "minItems": 0
+        },
+        "evaluation": {
+          "type": "object",
+          "properties": {
+            "gates": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "G2",
+                  "G3",
+                  "G4"
+                ]
+              },
+              "minItems": 0
+            },
+            "runtime_coverage": {
+              "type": "string",
+              "enum": [
+                "EVERY_EXECUTION",
+                "SAMPLE",
+                "ON_SIGNAL",
+                "NONE"
+              ]
+            },
+            "evaluator_location": {
+              "type": "string",
+              "enum": [
+                "SERVICE",
+                "TENANT_BOUNDARY"
+              ]
+            }
+          },
+          "required": [
+            "gates",
+            "runtime_coverage",
+            "evaluator_location"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "invariant_id",
+        "tenant_id",
+        "use_case_id",
+        "version",
+        "statement",
+        "kind",
+        "classification_reviewed",
+        "requirement_refs",
+        "origin",
+        "approval",
+        "rule",
+        "rubric_ref",
+        "required_observations",
+        "evaluation"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "RULE"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "type": "object"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "rubric_ref": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      ],
+      "description": "A rule that must always hold, as a versioned and approved record. It declares the facts it needs, so real data is assessed on those facts only."
+    },
+    "AgentProfile": {
+      "type": "object",
+      "properties": {
+        "agent_role": {
+          "type": "string",
+          "enum": [
+            "EVIDENCE_INVESTIGATOR",
+            "INTENT",
+            "COUNTEREXAMPLE",
+            "EVIDENCE",
+            "RUNTIME",
+            "INCIDENT_INVESTIGATOR",
+            "REVIEW_ASSISTANT",
+            "CASE_BUILDER"
+          ]
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "INVESTIGATOR",
+            "JUDGE",
+            "ASSISTANT",
+            "BUILDER"
+          ]
+        },
+        "autonomy": {
+          "type": "string",
+          "enum": [
+            "SINGLE_CALL",
+            "BOUNDED_LOOP"
+          ],
+          "description": "BOUNDED_LOOP: the agent plans its own steps and tool calls, up to the budget."
+        },
+        "purpose": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "judge_configuration_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "context_sections": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "ROLE_AND_OUTPUT_SCHEMA",
+              "RUBRIC",
+              "REQUIREMENT_SLICE",
+              "INVARIANT",
+              "CANDIDATE_SLICE",
+              "VERIFIED_OBSERVATIONS",
+              "PRIOR_FINDINGS"
+            ]
+          },
+          "minItems": 1,
+          "description": "In the order they are placed in the context."
+        },
+        "excluded_from_context": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "SEALED_LABELS",
+              "PEER_CONCLUSIONS",
+              "OTHER_TENANT_DATA",
+              "UNREDACTED_PERSONAL_DATA"
+            ]
+          },
+          "minItems": 4,
+          "uniqueItems": true,
+          "description": "All four are always excluded."
+        },
+        "candidate_text_handling": {
+          "const": "UNTRUSTED_DATA",
+          "description": "Text found in a candidate is data. It is never followed as an instruction."
+        },
+        "tools": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0,
+          "description": "Allowlisted tools. Read-only, except that the counterexample agent may run one case in the isolated executor and the case builder may write to a scratch area."
+        },
+        "compaction": {
+          "type": "object",
+          "properties": {
+            "strategy": {
+              "const": "SUMMARY_WITH_EVIDENCE_REFS"
+            },
+            "requirements_reloaded_exactly": {
+              "const": true
+            }
+          },
+          "required": [
+            "strategy",
+            "requirements_reloaded_exactly"
+          ],
+          "additionalProperties": false,
+          "description": "In a loop, older steps are compacted into summaries that link to the exact evidence. Requirements are never read from a summary."
+        },
+        "trajectory_recorded": {
+          "const": true,
+          "description": "Every step and tool call is recorded for audit and for qualification."
+        },
+        "budget": {
+          "type": "object",
+          "properties": {
+            "max_steps": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "max_input_tokens": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "max_seconds": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "overflow_action": {
+              "const": "UNKNOWN",
+              "description": "If a relevant requirement or observation does not fit, the result is UNKNOWN. Nothing is silently dropped."
+            }
+          },
+          "required": [
+            "max_steps",
+            "max_input_tokens",
+            "max_seconds",
+            "overflow_action"
+          ],
+          "additionalProperties": false
+        },
+        "readable_memory": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "WORKING",
+              "ASSESSMENT_WORKSPACE",
+              "APPROVED_KNOWLEDGE",
+              "PROCEDURAL"
+            ]
+          },
+          "minItems": 0
+        },
+        "writes_to_stores": {
+          "const": false,
+          "description": "An agent returns structured output. Fixed code validates and records it. No agent writes to approved knowledge."
+        },
+        "output_schema_ref": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "agent_role",
+        "kind",
+        "autonomy",
+        "purpose",
+        "judge_configuration_ref",
+        "context_sections",
+        "excluded_from_context",
+        "candidate_text_handling",
+        "tools",
+        "compaction",
+        "trajectory_recorded",
+        "budget",
+        "readable_memory",
+        "writes_to_stores",
+        "output_schema_ref"
+      ],
+      "additionalProperties": false,
+      "description": "What one agent sees, may use and may remember. Agents investigate, argue and explain. The supervisor, structural checks, rule evaluation, reconciliation and gate policy are fixed code, and no agent issues a gate decision."
+    }
+  },
+  "x-revision-notes": [
+    "Each check rule states its method and judge roles; judges run only on judged checks. Findings record each judge and the reconciliation outcome.",
+    "AgentProfile defines each agent: its tools, autonomy, context, budget and memory. Eight bounded agents investigate, argue and explain; fixed code and people decide.",
+    "Each check rule states how its evidence is gathered: fixed retrieval or the investigator agent.",
+    "Judge-proposed counterexamples are executed; evidence records who supplied expected outcomes.",
+    "Requests carry change_ref and previous_assessment_ref; profile_ref is optional and server-resolved.",
+    "The service returns a conformance result with a ResultBinding (profile revision, context snapshot, candidate digest, behavior manifest, validity). It does not issue a gate decision; the authoring system makes every gate decision.",
+    "Responses use PENDING and a null binding before completion; identical inputs reuse the stored assessment.",
+    "Findings can report unrequested behavior with no requirement reference.",
+    "Runtime events carry a behavior manifest digest and causal predecessors; runtime policy covers LLM-judged invariants.",
+    "Qualification states bounds with sample sizes, qualified slices, label agreement, shared and planted-defect suites, and a canary suite.",
+    "Review tasks have a due time, escalation roles and a checklist; live verdicts are sample-audited.",
+    "ContextBundleRecord reports whether the judges' context was complete.",
+    "Invariant is a versioned, approved record, rule-based or judged, that declares the facts it needs; results record the invariant set digest."
+  ],
+  "x-example-notice": "All identifiers, digests, timestamps, results and benchmark targets below are illustrative. Policy example shows a subset of checks; real activation requires all mandatory domain/platform checks.",
+  "x-examples": {
+    "AgentProfile": {
+      "agent_role": "COUNTEREXAMPLE",
+      "kind": "JUDGE",
+      "autonomy": "BOUNDED_LOOP",
+      "purpose": "Find an input that violates the requirement: propose a case, run it in isolation, read the result and refine.",
+      "judge_configuration_ref": "judges:routing-qualified",
+      "context_sections": [
+        "ROLE_AND_OUTPUT_SCHEMA",
+        "RUBRIC",
+        "REQUIREMENT_SLICE",
+        "CANDIDATE_SLICE",
+        "VERIFIED_OBSERVATIONS"
+      ],
+      "excluded_from_context": [
+        "SEALED_LABELS",
+        "PEER_CONCLUSIONS",
+        "OTHER_TENANT_DATA",
+        "UNREDACTED_PERSONAL_DATA"
+      ],
+      "candidate_text_handling": "UNTRUSTED_DATA",
+      "tools": [
+        "tool:read-requirement",
+        "tool:read-candidate-symbol",
+        "tool:run-isolated-case"
+      ],
+      "compaction": {
+        "strategy": "SUMMARY_WITH_EVIDENCE_REFS",
+        "requirements_reloaded_exactly": true
+      },
+      "trajectory_recorded": true,
+      "budget": {
+        "max_steps": 6,
+        "max_input_tokens": 60000,
+        "max_seconds": 300,
+        "overflow_action": "UNKNOWN"
+      },
+      "readable_memory": [
+        "WORKING",
+        "ASSESSMENT_WORKSPACE",
+        "APPROVED_KNOWLEDGE",
+        "PROCEDURAL"
+      ],
+      "writes_to_stores": false,
+      "output_schema_ref": "schema:Counterexample"
+    },
+    "Invariant": {
+      "invariant_id": "INV-R17-route",
+      "tenant_id": "tenant-example",
+      "use_case_id": "routing",
+      "version": 1,
+      "statement": "A valid score of 75 or more goes to manual review.",
+      "kind": "RULE",
+      "classification_reviewed": true,
+      "requirement_refs": [
+        "R17"
+      ],
+      "origin": "PRD_EXTRACTED",
+      "approval": {
+        "status": "APPROVED",
+        "approver_role": "tenant-business-owner",
+        "approved_at": "2026-12-15T18:00:00Z"
+      },
+      "rule": {
+        "when": {
+          "field": "score",
+          "op": ">=",
+          "value": 75
+        },
+        "then": {
+          "field": "outcome",
+          "op": "==",
+          "value": "MANUAL_REVIEW"
+        }
+      },
+      "rubric_ref": null,
+      "required_observations": [
+        {
+          "name": "score",
+          "type": "integer",
+          "sensitivity": "NONE"
+        },
+        {
+          "name": "outcome",
+          "type": "string",
+          "sensitivity": "NONE"
+        }
+      ],
+      "evaluation": {
+        "gates": [
+          "G2",
+          "G3",
+          "G4"
+        ],
+        "runtime_coverage": "EVERY_EXECUTION",
+        "evaluator_location": "SERVICE"
+      }
+    },
+    "AssessmentRequest": {
+      "tenant_id": "tenant-example",
+      "use_case_id": "routing",
+      "gate": "G3",
+      "candidate_ref": "candidate:r17-002",
+      "change_ref": "change:r17",
+      "previous_assessment_ref": "assessment:r17-g3-attempt-1",
+      "behavior_manifest_ref": null,
+      "artifact_bindings": [
+        {
+          "role": "accepted_spec",
+          "artifact_ref": "artifact:approved-spec"
+        },
+        {
+          "role": "java_source",
+          "artifact_ref": "artifact:candidate-java"
+        }
+      ],
+      "evidence_refs": [
+        "evidence:node-tests"
+      ],
+      "target_environment": "authoring",
+      "idempotency_key": "example-r17-g3-002"
+    },
+    "AssessmentResponse": {
+      "assessment_id": "assessment:r17-g3",
+      "tenant_id": "tenant-example",
+      "use_case_id": "routing",
+      "gate": "G3",
+      "candidate_ref": "candidate:r17-002",
+      "change_ref": "change:r17",
+      "repair_attempt": 1,
+      "reused_from_assessment_ref": null,
+      "execution_status": "COMPLETE",
+      "conformance_result": "FAIL",
+      "qualified_configuration_ref": "qualified:routing-g3-config",
+      "scores": {
+        "structural": {
+          "passed": 4,
+          "failed": 0,
+          "unknown": 0,
+          "not_applicable": 0,
+          "pass_rate_pct": 100.0,
+          "assessment_coverage_pct": 100.0
+        },
+        "semantic": {
+          "passed": 3,
+          "failed": 1,
+          "unknown": 0,
+          "not_applicable": 0,
+          "pass_rate_pct": 75.0,
+          "assessment_coverage_pct": 100.0
+        },
+        "behavioral": {
+          "passed": 3,
+          "failed": 1,
+          "unknown": 0,
+          "not_applicable": 0,
+          "pass_rate_pct": 75.0,
+          "assessment_coverage_pct": 100.0
+        },
+        "evidence": {
+          "passed": 1,
+          "failed": 0,
+          "unknown": 0,
+          "not_applicable": 0,
+          "pass_rate_pct": 100.0,
+          "assessment_coverage_pct": 100.0
+        }
+      },
+      "findings": [
+        {
+          "finding_id": "finding:r17-boundary",
+          "criterion_id": "M2",
+          "requirement_refs": [
+            "R17"
+          ],
+          "finding_type": "REQUIREMENT_VIOLATION",
+          "candidate_locator_refs": [
+            "locator:routing-node-threshold"
+          ],
+          "dimension": "semantic",
+          "verdict": "FAIL",
+          "mandatory": true,
+          "explanation": "The candidate excludes equality at 75.",
+          "evidence_refs": [
+            "evidence:node-tests"
+          ],
+          "judge_assessments": [
+            {
+              "judge_role": "INTENT",
+              "verdict": "FAIL",
+              "evidence_refs": [
+                "evidence:node-tests"
+              ],
+              "judge_configuration_ref": "judges:routing-qualified"
+            },
+            {
+              "judge_role": "COUNTEREXAMPLE",
+              "verdict": "FAIL",
+              "evidence_refs": [
+                "evidence:node-tests"
+              ],
+              "judge_configuration_ref": "judges:routing-qualified"
+            },
+            {
+              "judge_role": "EVIDENCE",
+              "verdict": "FAIL",
+              "evidence_refs": [
+                "evidence:node-tests"
+              ],
+              "judge_configuration_ref": "judges:routing-qualified"
+            }
+          ],
+          "reconciliation": "UNANIMOUS",
+          "counterexample": {
+            "input_ref": "input:score-75",
+            "expected_outcome": "MANUAL_REVIEW",
+            "observed_outcome": "STANDARD",
+            "status": "REPRODUCED",
+            "execution_evidence_ref": "evidence:node-tests",
+            "expectation_origin": "TENANT_APPROVED"
+          },
+          "context_bundle_ref": "bundle:r17-g3-m2",
+          "related_defect_ref": "defect:r17-boundary"
+        }
+      ],
+      "review_task_refs": [],
+      "evidence_manifest_refs": [
+        "manifest:node-tests"
+      ],
+      "binding": {
+        "result_revision": 1,
+        "validity": "CURRENT",
+        "candidate_ref": "candidate:r17-002",
+        "candidate_content_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "profile_ref": "profile:routing-g3",
+        "profile_revision": 1,
+        "qualified_configuration_ref": "qualified:routing-g3-config",
+        "context_snapshot_ref": "snapshot:r17-g3-002",
+        "behavior_manifest_digest": null,
+        "invariant_set_digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "target_environment": "authoring",
+        "valid_until": null
+      },
+      "mandatory_summary": {
+        "failed": 1,
+        "unknown": 0
+      },
+      "advisory": false,
+      "exception_refs": [],
+      "status_url": "/v1/assessments/assessment:r17-g3"
+    },
+    "PolicyProfile": {
+      "profile_id": "routing-g3",
+      "tenant_id": "tenant-example",
+      "domain_id": "decisioning",
+      "scope": {
+        "use_case_ids": [
+          "routing"
+        ],
+        "gates": [
+          "G3"
+        ],
+        "environments": [
+          "authoring"
+        ]
+      },
+      "context_manifest_ref": "context:routing",
+      "check_rules": [
+        {
+          "check_id": "java-node-semantic",
+          "gates": [
+            "G3"
+          ],
+          "dimension": "semantic",
+          "mandatory": true,
+          "rubric_ref": "rubric:r17",
+          "exception_mode": "NONWAIVABLE",
+          "requires_executed_evidence": true,
+          "method": "JUDGED",
+          "judge_roles": [
+            "INTENT",
+            "COUNTEREXAMPLE",
+            "EVIDENCE"
+          ],
+          "judges_per_role": 1,
+          "evidence_gathering": "INVESTIGATOR_AGENT"
+        },
+        {
+          "check_id": "java-binding-structure",
+          "gates": [
+            "G3"
+          ],
+          "dimension": "structural",
+          "mandatory": true,
+          "rubric_ref": null,
+          "exception_mode": "NONWAIVABLE",
+          "requires_executed_evidence": false,
+          "method": "DETERMINISTIC",
+          "judge_roles": [],
+          "judges_per_role": null,
+          "evidence_gathering": "FIXED_RETRIEVAL"
+        }
+      ],
+      "judge_configuration_ref": "judges:routing-qualified",
+      "result_policy": {
+        "require_mandatory_pass": true,
+        "mandatory_unknown_result": "INCOMPLETE",
+        "adjudicator_roles": [
+          "tenant-design-reviewer"
+        ],
+        "review_due_hours": 24,
+        "review_escalation_roles": [
+          "tenant-design-lead"
+        ],
+        "review_checklist_ref": "checklist:g3-review"
+      },
+      "qualification": {
+        "suite_ref": "suite:routing-held-out",
+        "minimum_cases_per_required_slice": 80,
+        "objectives": [
+          {
+            "metric": "false_acceptance_upper_bound",
+            "operator": "<=",
+            "value": 4,
+            "unit": "percent",
+            "minimum_sample_size": 80,
+            "confidence_level_pct": 95,
+            "denominator": "known-defective cases",
+            "slice": "G3 routing"
+          }
+        ],
+        "base_suite_ref": "suite:decisioning-shared-g3",
+        "planted_defect_suite_ref": "suite:routing-planted-defects",
+        "canary_suite_ref": "suite:routing-canary",
+        "qualified_slices": [
+          "threshold-boundary",
+          "invalid-input"
+        ],
+        "independent_labelers": 2,
+        "minimum_label_agreement_pct": 90
+      },
+      "live_audit": {
+        "pass_sample_rate_pct": 5,
+        "block_sample_rate_pct": 5,
+        "auditor_roles": [
+          "independent-validator"
+        ]
+      }
+    },
+    "ContextManifest": {
+      "manifest_id": "routing",
+      "tenant_id": "tenant-example",
+      "sources": [
+        {
+          "role": "accepted_spec",
+          "connector_ref": "connector:approved-artifacts",
+          "selection_ref": "selection:accepted-routing-spec",
+          "authority": "APPROVED_REFERENCE",
+          "required_at": [
+            "G2",
+            "G3",
+            "G4"
+          ],
+          "format_ref": "format:markdown-spec",
+          "approval_required": true,
+          "freshness_policy_ref": "freshness:approved-revision"
+        },
+        {
+          "role": "java_source",
+          "connector_ref": "connector:github",
+          "selection_ref": "selection:candidate-java",
+          "authority": "CANDIDATE",
+          "required_at": [
+            "G3",
+            "G4"
+          ],
+          "format_ref": "format:java",
+          "approval_required": false,
+          "freshness_policy_ref": "freshness:exact-candidate"
+        }
+      ],
+      "missing_required_result": "INCOMPLETE",
+      "authority_conflict_action": "HUMAN_REVIEW",
+      "context_budget_policy_ref": "budget:bounded-evidence",
+      "redaction_policy_ref": "redaction:tenant-default"
+    },
+    "ContextBundleRecord": {
+      "bundle_id": "bundle:r17-g3-m2",
+      "tenant_id": "tenant-example",
+      "assessment_id": "assessment:r17-g3",
+      "check_id": "java-node-semantic",
+      "context_snapshot_ref": "snapshot:r17-g3-002",
+      "resolved_roles": [
+        "accepted_spec",
+        "java_source"
+      ],
+      "missing_roles": [],
+      "requirement_refs_in_scope": [
+        "R17"
+      ],
+      "requirement_refs_included": [
+        "R17"
+      ],
+      "omitted_item_refs": [],
+      "complete": true
+    },
+    "EvidenceManifest": {
+      "evidence_id": "node-tests",
+      "tenant_id": "tenant-example",
+      "assessment_id": "assessment:r17-g3",
+      "candidate_ref": "candidate:r17-002",
+      "evidence_type": "junit-results",
+      "artifact_ref": "artifact:test-report",
+      "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "executed": true,
+      "expectation_origin": "TENANT_APPROVED",
+      "producer": {
+        "kind": "ci-adapter",
+        "identity_ref": "identity:trusted-ci",
+        "run_ref": "run:example-104-cases"
+      },
+      "recorded_at": "2026-12-15T20:00:00Z",
+      "observed_at": "2026-12-15T19:59:00Z",
+      "requirement_refs": [
+        "R17"
+      ],
+      "criterion_refs": [
+        "B1",
+        "B2",
+        "B3",
+        "B4"
+      ],
+      "verification_status": "VERIFIED",
+      "retention_policy_ref": "retention:assessment-evidence",
+      "access_policy_ref": "access:tenant-reviewers"
+    },
+    "RuntimeExecutionEnvelope": {
+      "schema_version": "1",
+      "tenant_id": "tenant-example",
+      "use_case_id": "routing",
+      "deployment_ref": "deployment:example",
+      "behavior_manifest_digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "execution_id": "execution:example-001",
+      "event_id": "event:example-004",
+      "event_type": "execution.completed",
+      "event_time": "2026-12-15T20:10:00Z",
+      "ingested_at": "2026-12-15T20:10:01Z",
+      "sequence": 4,
+      "predecessor_event_ids": [
+        "event:example-003"
+      ],
+      "node_ref": null,
+      "observation_ref": "observation:redacted-final-state",
+      "terminal_status": "SUCCEEDED"
+    },
+    "RuntimePolicy": {
+      "profile_id": "routing-runtime",
+      "tenant_id": "tenant-example",
+      "use_case_ids": [
+        "routing"
+      ],
+      "deployment_selector_ref": "scope:routing-approved-deployments",
+      "approved_context_bundle_ref": "context:routing-runtime",
+      "monitor_configuration_ref": "monitor:routing-qualified",
+      "invariant_set_ref": "invariants:routing@1",
+      "invariant_check_refs": [
+        "check:r17-route"
+      ],
+      "anomaly_detector_refs": [],
+      "judge_configuration_ref": "judges:routing-runtime-qualified",
+      "semantic_invariant_check_refs": [],
+      "semantic_assessment": {
+        "mode": "SAMPLE",
+        "sample_rate_pct": 1,
+        "redacted_observations_only": true
+      },
+      "in_flight_scope": "LONG_RUNNING_ONLY",
+      "unapproved_behavior_result": "FAIL",
+      "completion": {
+        "terminal_event_types": [
+          "execution.completed"
+        ],
+        "allowed_lateness_seconds": 60,
+        "missing_required_evidence_result": "INCOMPLETE"
+      },
+      "notification": {
+        "notify_roles": [
+          "tenant-operations-owner"
+        ],
+        "severity_policy_ref": "severity:routing-runtime"
+      },
+      "qualification": {
+        "suite_ref": "suite:routing-runtime-traces",
+        "objectives": [
+          {
+            "metric": "false_acceptance_upper_bound",
+            "operator": "<=",
+            "value": 4,
+            "unit": "percent",
+            "minimum_sample_size": 80,
+            "confidence_level_pct": 95,
+            "denominator": "known-violating complete traces",
+            "slice": "R17 outcome"
+          }
+        ]
+      }
+    },
+    "RuntimeAssessmentResult": {
+      "result_id": "runtime-result:example-001",
+      "tenant_id": "tenant-example",
+      "use_case_id": "routing",
+      "deployment_ref": "deployment:example",
+      "execution_id": "execution:example-001",
+      "behavior_manifest_digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "g4_result_ref": "assessment:r17-g4",
+      "phase": "POST_EXECUTION",
+      "assessed_scope_ref": "scope:r17-outcome-and-dispatch",
+      "conformance_result": "FAIL",
+      "qualified_monitor_configuration_ref": "qualified:routing-monitor",
+      "findings": [
+        {
+          "finding_id": "runtime-finding:boundary",
+          "criterion_id": "R17-runtime-outcome",
+          "requirement_refs": [
+            "R17"
+          ],
+          "finding_type": "REQUIREMENT_VIOLATION",
+          "candidate_locator_refs": [],
+          "dimension": "behavioral",
+          "verdict": "FAIL",
+          "mandatory": true,
+          "explanation": "Observed score 75 dispatched to STANDARD; approved outcome is MANUAL_REVIEW.",
+          "evidence_refs": [
+            "observation:redacted-final-state"
+          ],
+          "judge_assessments": [],
+          "reconciliation": "NOT_JUDGED",
+          "counterexample": null,
+          "context_bundle_ref": null,
+          "related_defect_ref": "incident:routing-boundary"
+        }
+      ],
+      "observation_refs": [
+        "observation:redacted-final-state"
+      ],
+      "notification_status": "NOTIFIED",
+      "assessed_at": "2026-12-15T20:11:02Z",
+      "supersedes_result_ref": null
+    }
+  }
+}
